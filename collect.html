@@ -152,7 +152,7 @@ function toDeal(r) {
 
 function detect(byRegion) {
   const today = new Date(), todayN = dayNum(today), recentFrom = todayN - RECENT_DAYS;
-  const out = [];
+  const out = [], highs = [];
   for (const [lawd, deals] of Object.entries(byRegion)) {
     const [sido, sgg] = REGIONS[lawd];
     const groups = new Map();
@@ -163,30 +163,41 @@ function detect(byRegion) {
     }
     for (const g of groups.values()) {
       g.sort((a, b) => a.dn - b.dn);
-      let best = null;
+      let best = null, bestHigh = null;
       for (const d of g) {
         if (d.dn < recentFrom) continue;
         const prior = g.filter(p => p.dn >= d.dn - LOOKBACK_DAYS && p.dn < d.dn);
         if (prior.length < MIN_PRIOR) continue;
         const low = prior.reduce((a, b) => b.price < a.price ? b : a);
-        if (d.price >= low.price) continue;
-        const peak = g.filter(p => p.dn < d.dn).reduce((a, b) => b.price > a.price ? b : a);
-        const rec = {
+        const high = prior.reduce((a, b) => b.price > a.price ? b : a);
+        const base = {
           sido, sgg, lawd, name: d.nm, umd: d.umd, jibun: d.jibun,
           addr: `${SIDO_FULL[sido]} ${sgg} ${d.umd} ${d.jibun}`.trim(),
           area: Math.round(d.area * 100) / 100, pyeong: Math.round(d.area * 1.33 / 3.3058),
-          price: d.price, date: iso(d.date), floor: d.fl, built: d.by,
-          prevLow: low.price, prevLowDate: iso(low.date), peak: peak.price, peakDate: iso(peak.date),
-          vsLow: Math.round((d.price - low.price) / low.price * 1000) / 10,
-          vsPeak: Math.round((d.price - peak.price) / peak.price * 1000) / 10,
-          priorCount: prior.length
+          price: d.price, date: iso(d.date), floor: d.fl, built: d.by, priorCount: prior.length
         };
-        if (!best || rec.price < best.price) best = rec;
+        if (d.price < low.price) {
+          const peak = g.filter(p => p.dn < d.dn).reduce((a, b) => b.price > a.price ? b : a);
+          const rec = { ...base,
+            prevLow: low.price, prevLowDate: iso(low.date), peak: peak.price, peakDate: iso(peak.date),
+            vsLow: Math.round((d.price - low.price) / low.price * 1000) / 10,
+            vsPeak: Math.round((d.price - peak.price) / peak.price * 1000) / 10 };
+          if (!best || rec.price < best.price) best = rec;
+        }
+        if (d.price > high.price) {
+          const rec = { ...base,
+            prevHigh: high.price, prevHighDate: iso(high.date), low1y: low.price, low1yDate: iso(low.date),
+            vsHigh: Math.round((d.price - high.price) / high.price * 1000) / 10,
+            vsLow1y: Math.round((d.price - low.price) / low.price * 1000) / 10 };
+          if (!bestHigh || rec.price > bestHigh.price) bestHigh = rec;
+        }
       }
       if (best) out.push(best);
+      if (bestHigh) highs.push(bestHigh);
     }
   }
-  return out.sort((a, b) => a.vsPeak - b.vsPeak);
+  highs.sort((a, b) => b.vsHigh - a.vsHigh);
+  return { lows: out.sort((a, b) => a.vsPeak - b.vsPeak), highs };
 }
 
 // ---------- Kakao geocoding (좌표 미리 계산) ----------
@@ -208,9 +219,10 @@ async function geocodeAll(lows, prevCoords) {
   });
   let n = 0;
   for (const r of lows) {
+    if (r.lat) { n++; continue; }
     const k = r.addr + '|' + r.name;
     const ll = prevCoords[k] || await one(r);
-    if (ll) { r.lat = ll[0]; r.lng = ll[1]; }
+    if (ll) { r.lat = ll[0]; r.lng = ll[1]; prevCoords[k] = ll; }
     if (++n % 25 === 0) log(`  위치 계산 ${n}/${lows.length}`);
   }
 }
@@ -226,15 +238,15 @@ async function gh(token, method, path, body) {
   if (!r.ok) throw new Error(`GitHub ${method} 실패 ${r.status}: ${(await r.text()).slice(0, 200)}`);
   return r.json();
 }
-async function previous(token) {
-  const cur = await gh(token, 'GET', PATH);
-  if (!cur) return { sha: undefined, coords: {} };
-  let coords = {};
+async function previous(token, path, coords) {
+  const cur = await gh(token, 'GET', path);
+  if (!cur) return undefined;
   try {
     const txt = new TextDecoder().decode(Uint8Array.from(atob(cur.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
-    for (const r of JSON.parse(txt).lows || []) if (r.lat) coords[r.addr + '|' + r.name] = [r.lat, r.lng];
+    const j = JSON.parse(txt);
+    for (const r of [...(j.lows || []), ...(j.highs || [])]) if (r.lat) coords[r.addr + '|' + r.name] = [r.lat, r.lng];
   } catch (e) {}
-  return { sha: cur.sha, coords };
+  return cur.sha;
 }
 
 // ---------- run ----------
@@ -262,21 +274,24 @@ async function run(full) {
     log(`수집 완료: ${lawds.length}개 지역 × ${months.length}개월 (API 호출 ${calls}회)`);
     const byRegion = {};
     for (const l of lawds) byRegion[l] = (raw[l] || []).map(toDeal).filter(Boolean);
-    const lows = detect(byRegion);
-    log(`신저가 판정: ${lows.length}곳`);
+    const { lows, highs } = detect(byRegion);
+    log(`신저가 판정: ${lows.length}곳 · 신고가 판정: ${highs.length}곳`);
     setState('위치 계산 중…');
-    const prev = await previous(token);
-    await geocodeAll(lows, prev.coords);
+    const coords = {};
+    const shaLow = await previous(token, PATH, coords);
+    const shaHigh = await previous(token, 'highs.json', coords);
+    await geocodeAll([...lows, ...highs], coords);
     $('#prog').style.width = '95%';
     const today = new Date(), from = new Date(today); from.setDate(from.getDate() - RECENT_DAYS);
-    const meta = { generated: new Date().toISOString(), asOf: iso(today), recentFrom: iso(from),
-      rule: '최근 30일 계약 거래 중 같은 단지·같은 전용면적의 직전 1년 최저가보다 낮은 거래 (직전 1년 거래 2건 이상, 해제·직거래 제외)',
-      count: lows.length };
+    const common = { generated: new Date().toISOString(), asOf: iso(today), recentFrom: iso(from) };
     setState('지도에 올리는 중…');
-    await gh(token, 'PUT', PATH, { message: `신저가 데이터 업데이트 ${iso(today)}`, content: b64(JSON.stringify({ meta, lows })), sha: prev.sha });
+    await gh(token, 'PUT', PATH, { message: `신저가 데이터 업데이트 ${iso(today)}`, sha: shaLow, content: b64(JSON.stringify({ meta: { ...common,
+      rule: '최근 30일 계약 거래 중 같은 단지·같은 전용면적의 직전 1년 최저가보다 낮은 거래 (직전 1년 거래 2건 이상, 해제·직거래 제외)', count: lows.length }, lows })) });
+    await gh(token, 'PUT', 'highs.json', { message: `신고가 데이터 업데이트 ${iso(today)}`, sha: shaHigh, content: b64(JSON.stringify({ meta: { ...common,
+      rule: '최근 30일 계약 거래 중 같은 단지·같은 전용면적의 직전 1년 최고가보다 높은 거래 (직전 1년 거래 2건 이상, 해제·직거래 제외)', count: highs.length }, highs })) });
     $('#prog').style.width = '100%';
     log('GitHub 업로드 완료. 1~2분 뒤 지도에 반영됩니다.');
-    setState(`완료 · 신저가 ${lows.length}곳 · ${iso(today)}`);
+    setState(`완료 · 신저가 ${lows.length}곳 · 신고가 ${highs.length}곳 · ${iso(today)}`);
   } catch (e) {
     log('오류: ' + (e && e.message || e));
     setState('오류 · ' + (e && e.message || e), true);

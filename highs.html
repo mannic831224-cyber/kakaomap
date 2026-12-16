@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>신고가 단지 지도 | 부둥부둥 부동산이야기</title>
+<meta name="description" content="서울 25개 구와 경기 주요 지역에서 최근 30일 안에 직전 1년 최고가를 넘어선 아파트 거래를 카카오맵 위에 표시합니다. 매주 월요일 자동 업데이트.">
+<meta property="og:title" content="이번 주 신고가 단지 지도 | 부둥부둥 부동산이야기">
+<meta property="og:description" content="서울 25개 구 + 경기 주요 지역, 직전 1년 최고가를 넘어선 아파트 거래를 지도에서 확인하세요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mannic831224-cyber.github.io/kakaomap/highs.html">
+<meta property="og:image" content="https://mannic831224-cyber.github.io/kakaomap/og-highs.png?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquareRound@1.0/nanumsquareround.min.css" rel="stylesheet">
+<style>
+@font-face{font-family:'Cafe24Ssurround';src:url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2105_2@1.0/Cafe24Ssurround.woff') format('woff');font-display:swap}
+:root{--mint:#5EEAD4;--pink:#F87171;--violet:#A78BFA;--line:#1F5A6B;--card:rgba(94,234,212,.08);--ink:#e6f6f3;--dim:#9fb8c4}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(ellipse at 25% 10%,#13305a 0%,#0a1630 45%,#060b1a 100%) fixed;color:var(--ink);font:15px/1.5 'NanumSquareRound',sans-serif;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 12% 22%,rgba(94,234,212,.7),transparent),radial-gradient(1px 1px at 72% 14%,rgba(94,234,212,.5),transparent),radial-gradient(1.5px 1.5px at 85% 64%,rgba(167,139,250,.6),transparent),radial-gradient(1px 1px at 33% 80%,rgba(94,234,212,.5),transparent),radial-gradient(1px 1px at 55% 45%,rgba(94,234,212,.35),transparent)}
+.big,h1,.num{font-family:'Cafe24Ssurround','NanumSquareRound',sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:1400px;margin:0 auto;padding:18px 16px 8px;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.ttl{flex:1 1 420px}
+h1{margin:0;font-size:clamp(24px,4vw,38px);line-height:1.1;color:#fff;text-shadow:0 0 18px rgba(94,234,212,.55)}
+h1 em{font-style:normal;color:var(--pink);text-shadow:0 0 18px rgba(248,113,113,.7)}
+.sub{margin:6px 0 0;color:var(--dim);font-size:14px}
+.logo{font-family:'Cafe24Ssurround',sans-serif;font-size:17px;color:#fff;white-space:nowrap;text-shadow:0 0 10px rgba(167,139,250,.9),0 0 22px rgba(94,234,212,.4)}
+.stats{max-width:1400px;margin:0 auto;padding:6px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;box-shadow:0 0 18px rgba(94,234,212,.08)}
+.stat b{display:block;font-family:'Cafe24Ssurround',sans-serif;font-size:clamp(20px,3vw,28px);color:var(--mint);font-weight:400}
+.stat b.pk{color:var(--pink)}
+.stat span{font-size:12.5px;color:var(--dim)}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header>
+  <div class="ttl">
+    <h1>이번 주 <em>신고가</em> 단지 지도</h1>
+    <p class="sub" id="sub">데이터 불러오는 중…</p>
+  </div>
+  <div class="logo">부둥부둥 부동산이야기</div>
+</header>
+<section class="stats">
+  <div class="stat"><b id="sTotal">–</b><span>신고가 단지</span></div>
+  <div class="stat"><b id="sSeoul">–</b><span>서울 / 경기</span></div>
+  <div class="stat"><b class="pk" id="sAvg">–</b><span>직전 최고가 대비 평균</span></div>
+  <div class="stat"><b class="pk" id="sMax">–</b><span id="sMaxName">최대 상승</span></div>
+</section>
+
+<style>
+.bar{max-width:1400px;margin:0 auto;padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,button{font:inherit;font-size:15px;color:var(--ink);background:#0b1a33;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px}
+select:focus,button:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+.chip{cursor:pointer}
+.chip[aria-pressed=true]{background:rgba(94,234,212,.18);border-color:var(--mint);color:#fff;box-shadow:0 0 12px rgba(94,234,212,.35)}
+.bar .sp{flex:1}
+.cnt{color:var(--dim);font-size:13px}
+</style>
+<div class="bar">
+  <button class="chip" data-sido="" aria-pressed="true">전체</button>
+  <button class="chip" data-sido="서울" aria-pressed="false">서울</button>
+  <button class="chip" data-sido="경기" aria-pressed="false">경기</button>
+  <select id="fSgg" aria-label="구·시 선택"><option value="">구·시 전체</option></select>
+  <select id="fSize" aria-label="평형 선택">
+    <option value="">평형 전체</option><option value="s">20평대 이하</option><option value="m">30평대</option><option value="l">40평대 이상</option>
+  </select>
+  <select id="fSort" aria-label="정렬">
+    <option value="peak">직전 최고가 대비 상승 큰 순</option><option value="low">1년 최저가 대비 상승 큰 순</option><option value="date">최근 거래 순</option><option value="price">거래가 높은 순</option>
+  </select>
+  <span class="sp"></span><span class="cnt" id="cnt"></span>
+</div>
+
+<style>
+.main{max-width:1400px;margin:0 auto;padding:0 16px 16px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px}
+#map{height:min(74vh,760px);min-height:440px;border-radius:16px;border:1px solid var(--line);box-shadow:0 0 28px rgba(94,234,212,.14);overflow:hidden}
+.list{height:min(74vh,760px);min-height:440px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}#map{height:58vh;min-height:360px}.list{height:auto;max-height:none}}
+.it{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;cursor:pointer;text-align:left;width:100%;display:block;min-height:auto}
+.it:hover,.it.on{border-color:var(--pink);box-shadow:0 0 16px rgba(248,113,113,.35)}
+.it .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.it .nm{font-weight:800;font-size:15.5px;color:#fff}
+.it .pc{font-family:'Cafe24Ssurround',sans-serif;color:var(--pink);font-size:17px;white-space:nowrap}
+.it .r2{color:var(--dim);font-size:13px;margin-top:2px}
+.it .r3{margin-top:5px;font-size:14px}
+.it .r3 b{color:var(--mint);font-weight:800}
+.empty{padding:24px;text-align:center;color:var(--dim);background:var(--card);border:1px dashed var(--line);border-radius:14px}
+.pin{transform:translateY(-4px);cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.pin .tag{padding:3px 8px;border-radius:999px;background:rgba(6,11,26,.92);border:1px solid var(--pink);color:#fff;font:800 12px 'NanumSquareRound',sans-serif;white-space:nowrap;box-shadow:0 0 12px rgba(248,113,113,.6)}
+.pin .tag i{font-style:normal;color:var(--pink)}
+.pin .dot{width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 10px 3px rgba(248,113,113,.7);margin-top:3px}
+.far .pin .tag{display:none}
+.pin.on .tag{background:var(--pink);color:#2a0606}.pin.on .tag i{color:#2a0606}
+.card{position:relative;background:rgba(6,11,26,.96);border:1px solid var(--mint);border-radius:14px;padding:12px 14px;min-width:250px;max-width:300px;color:var(--ink);font:14px/1.5 'NanumSquareRound',sans-serif;box-shadow:0 0 22px rgba(94,234,212,.4);transform:translateY(-34px)}
+.card h3{margin:0 26px 2px 0;font-size:16px;color:#fff}
+.card .x{position:absolute;right:6px;top:4px;background:none;border:0;color:var(--dim);font-size:20px;min-height:auto;padding:2px 8px;cursor:pointer}
+.card .ad{color:var(--dim);font-size:12.5px;margin-bottom:6px}
+.card table{width:100%;border-collapse:collapse;font-size:13.5px}
+.card td{padding:3px 0;border-top:1px solid rgba(31,90,107,.6)}
+.card td:last-child{text-align:right;font-weight:800}
+.card .hl td{color:var(--pink)}
+.card .big{font-size:22px;color:var(--pink);margin:2px 0 4px}
+</style>
+<div class="main">
+  <div id="map"></div>
+  <div class="list" id="list"><div class="empty">데이터 불러오는 중…</div></div>
+</div>
+
+<style>
+footer{max-width:1400px;margin:0 auto;padding:4px 16px 28px;color:var(--dim);font-size:12.5px;line-height:1.7}
+footer a{color:var(--mint)}
+</style>
+<footer>
+  <div id="rule">기준: 최근 30일 계약 거래 중, 같은 단지·같은 전용면적의 직전 1년 최고가보다 높게 거래된 건 (직전 1년 거래 2건 이상, 계약해제·직거래 제외). 단지·평형마다 가장 높은 거래 1건만 표시합니다. <a href="./">신저가 단지 지도 보기</a></div>
+  <div>출처: 국토교통부 아파트 매매 실거래가(공공데이터포털). 매주 월요일 자동 업데이트. 평형은 전용면적으로 추정한 값이며, 신고 지연·정정으로 실제와 다를 수 있습니다.</div>
+  <div>단톡방 참여코드 1110 · <a href="https://open.kakao.com/o/g12nyHre">부둥부둥 단체채팅방</a></div>
+</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = p => { const e = Math.floor(p / 10000), r = p % 10000; return e ? `${e}억${r ? ' ' + r.toLocaleString() : ''}` : `${r.toLocaleString()}만`; };
+const md = s => { const [, m, d] = s.split('-'); return `${+m}.${+d}`; };
+const ymd = s => s.replaceAll('-', '.');
+const pct = v => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+
+let ALL = [], VIEW = [], map, geocoder, places, overlays = new Map(), card, active = null;
+const state = { sido: '', sgg: '', size: '', sort: 'peak' };
+
+function filtered() {
+  let a = ALL.filter(r => (!state.sido || r.sido === state.sido) && (!state.sgg || r.sgg === state.sgg) &&
+    (!state.size || (state.size === 's' ? r.pyeong < 30 : state.size === 'm' ? r.pyeong >= 30 && r.pyeong < 40 : r.pyeong >= 40)));
+  const by = { peak: (x, y) => y.vsHigh - x.vsHigh, low: (x, y) => y.vsLow1y - x.vsLow1y, date: (x, y) => y.date.localeCompare(x.date), price: (x, y) => y.price - x.price }[state.sort];
+  return a.sort(by);
+}
+
+function stats(meta) {
+  const s = ALL.filter(r => r.sido === '서울').length, g = ALL.length - s;
+  $('#sTotal').textContent = ALL.length.toLocaleString() + '곳';
+  $('#sSeoul').textContent = `${s} / ${g}`;
+  if (ALL.length) {
+    $('#sAvg').textContent = pct(ALL.reduce((t, r) => t + r.vsHigh, 0) / ALL.length);
+    const m = ALL.reduce((a, b) => a.vsHigh > b.vsHigh ? a : b);
+    $('#sMax').textContent = pct(m.vsHigh);
+    $('#sMaxName').textContent = `최대 상승 · ${m.name} ${m.pyeong}평`;
+  }
+  $('#sub').textContent = `서울 25개 구 + 경기 7곳 · ${ymd(meta.recentFrom)} ~ ${ymd(meta.asOf)} 계약 기준 · ${ymd(meta.asOf)} 업데이트`;
+}
+
+function renderList() {
+  VIEW = filtered();
+  $('#cnt').textContent = `${VIEW.length}곳 표시`;
+  $('#list').innerHTML = VIEW.length ? VIEW.map((r, i) => `
+    <button class="it" data-i="${i}">
+      <div class="r1"><span class="nm">${esc(r.name)}</span><span class="pc">${pct(r.vsHigh)}</span></div>
+      <div class="r2">${esc(r.sgg)} ${esc(r.umd)} · 전용 ${r.area}㎡ (약 ${r.pyeong}평) · ${esc(r.floor)}층</div>
+      <div class="r3"><b>${won(r.price)}</b> <span style="color:var(--dim)">(${md(r.date)})</span> ← 직전 최고 ${won(r.prevHigh)}</div>
+    </button>`).join('') : '<div class="empty">조건에 맞는 신고가 단지가 없습니다.</div>';
+  if (map) syncOverlays();
+}
+
+function keyOf(r) { return `${r.lawd}|${r.name}|${r.area}`; }
+
+function syncOverlays() {
+  const show = new Set(VIEW.map(keyOf));
+  overlays.forEach((o, k) => o.ov.setMap(show.has(k) ? map : null));
+}
+
+function geo(r) {
+  if (r.lat && r.lng) return Promise.resolve([r.lat, r.lng]);
+  const ck = 'geo2:' + r.addr + '|' + r.name;
+  try { const c = localStorage.getItem(ck); if (c) return Promise.resolve(JSON.parse(c)); } catch (e) {}
+  const save = v => { try { localStorage.setItem(ck, JSON.stringify(v)); } catch (e) {} return v; };
+  return new Promise(res => {
+    geocoder.addressSearch(r.addr, (out, st) => {
+      if (st === kakao.maps.services.Status.OK && out[0]) return res(save([+out[0].y, +out[0].x]));
+      places.keywordSearch(`${r.sgg} ${r.umd} ${r.name}`, (o2, s2) => {
+        res(s2 === kakao.maps.services.Status.OK && o2[0] ? save([+o2[0].y, +o2[0].x]) : null);
+      });
+    });
+  });
+}
+
+function addOverlay(r, ll) {
+  const el = document.createElement('div');
+  el.className = 'pin';
+  el.innerHTML = `<div class="tag">${esc(r.name)} <i>${pct(r.vsHigh)}</i></div><div class="dot"></div>`;
+  const pos = new kakao.maps.LatLng(ll[0], ll[1]);
+  const ov = new kakao.maps.CustomOverlay({ position: pos, content: el, yAnchor: 1, zIndex: 2 });
+  el.addEventListener('click', () => open(r));
+  overlays.set(keyOf(r), { ov, el, pos });
+}
+
+function open(r) {
+  const o = overlays.get(keyOf(r));
+  if (active) active.el.classList.remove('on');
+  document.querySelectorAll('.it.on').forEach(e => e.classList.remove('on'));
+  const idx = VIEW.indexOf(r);
+  const li = document.querySelector(`.it[data-i="${idx}"]`);
+  if (li) { li.classList.add('on'); li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  if (!o) return;
+  active = o; o.el.classList.add('on');
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.innerHTML = `<button class="x" aria-label="닫기">×</button>
+    <h3>${esc(r.name)}</h3>
+    <div class="ad">${esc(r.sgg)} ${esc(r.umd)} ${esc(r.jibun)} · ${esc(r.built)}년 준공</div>
+    <div class="big">${won(r.price)}</div>
+    <table>
+      <tr><td>거래일 · 층</td><td>${ymd(r.date)} · ${esc(r.floor)}층</td></tr>
+      <tr><td>전용면적</td><td>${r.area}㎡ (약 ${r.pyeong}평)</td></tr>
+      <tr><td>직전 1년 최고가</td><td>${won(r.prevHigh)} (${ymd(r.prevHighDate)})</td></tr>
+      <tr class="hl"><td>직전 최고가 대비</td><td>${pct(r.vsHigh)}</td></tr>
+      <tr><td>직전 1년 최저가</td><td>${won(r.low1y)} (${ymd(r.low1yDate)})</td></tr>
+      <tr class="hl"><td>1년 최저가 대비</td><td>${pct(r.vsLow1y)}</td></tr>
+    </table>`;
+  c.querySelector('.x').addEventListener('click', e => { e.stopPropagation(); card.setMap(null); o.el.classList.remove('on'); active = null; });
+  if (card) card.setMap(null);
+  card = new kakao.maps.CustomOverlay({ position: o.pos, content: c, yAnchor: 1.05, zIndex: 10, clickable: true });
+  card.setMap(map);
+  map.panTo(o.pos);
+}
+
+async function placeAll() {
+  const queue = ALL.slice(); let done = 0;
+  const work = async () => {
+    while (queue.length) {
+      const r = queue.shift();
+      const ll = await geo(r);
+      if (ll) { addOverlay(r, ll); if (VIEW.includes(r)) overlays.get(keyOf(r)).ov.setMap(map); }
+      done++;
+      if (done % 20 === 0 || done === ALL.length) $('#cnt').textContent = `${VIEW.length}곳 표시 · 위치 ${done}/${ALL.length}`;
+    }
+  };
+  await Promise.all([work(), work(), work(), work()]);
+  $('#cnt').textContent = `${VIEW.length}곳 표시`;
+}
+
+function fillSgg() {
+  const list = [...new Set(ALL.filter(r => !state.sido || r.sido === state.sido).map(r => r.sgg))].sort();
+  $('#fSgg').innerHTML = '<option value="">구·시 전체</option>' + list.map(s => `<option>${esc(s)}</option>`).join('');
+  $('#fSgg').value = list.includes(state.sgg) ? state.sgg : (state.sgg = '');
+}
+
+function initMap() {
+  map = new kakao.maps.Map($('#map'), { center: new kakao.maps.LatLng(37.53, 127.0), level: 8 });
+  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  geocoder = new kakao.maps.services.Geocoder();
+  places = new kakao.maps.services.Places();
+  const far = () => $('#map').classList.toggle('far', map.getLevel() >= 8);
+  kakao.maps.event.addListener(map, 'zoom_changed', far); far();
+  placeAll();
+}
+
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+  state.sido = b.dataset.sido; fillSgg(); renderList();
+  if (map) map.setLevel(state.sido === '경기' ? 9 : 8);
+}));
+$('#fSgg').addEventListener('change', e => {
+  state.sgg = e.target.value; renderList();
+  const first = VIEW.map(r => overlays.get(keyOf(r))).find(Boolean);
+  if (first && state.sgg) { map.setLevel(6); map.panTo(first.pos); }
+});
+$('#fSize').addEventListener('change', e => { state.size = e.target.value; renderList(); });
+$('#fSort').addEventListener('change', e => { state.sort = e.target.value; renderList(); });
+$('#list').addEventListener('click', e => { const b = e.target.closest('.it'); if (b) open(VIEW[+b.dataset.i]); });
+
+fetch('highs.json?v=' + Date.now()).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+  ALL = d.highs; stats(d.meta); fillSgg(); renderList();
+}).catch(() => {
+  $('#sub').textContent = '첫 데이터를 수집하고 있습니다. 잠시 후 다시 열어 주세요.';
+  $('#list').innerHTML = '<div class="empty">첫 데이터를 수집하고 있습니다.</div>';
+});
+
+const sdk = document.createElement('script');
+sdk.src = 'https://dapi.kakao.com/v2/maps/sdk.js?appkey=fa4e63f1a7b503a2825cb3c2513568d1&autoload=false&libraries=services';
+sdk.onload = () => kakao.maps.load(() => {
+  const wait = () => (ALL.length || $('#cnt').textContent || /수집/.test($('#sub').textContent)) ? initMap() : setTimeout(wait, 150);
+  wait();
+});
+sdk.onerror = () => { $('#map').innerHTML = '<div class="empty" style="margin:20px">지도를 불러오지 못했습니다.</div>'; };
+document.head.appendChild(sdk);
+}
+</script>
+</body>
+</html>
