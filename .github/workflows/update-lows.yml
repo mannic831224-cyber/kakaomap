@@ -1,0 +1,34 @@
+name: 신저가 데이터 업데이트
+
+on:
+  schedule:
+    - cron: "17 21 * * 0"   # 매주 월요일 06:17 (한국시간)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-lows
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 실거래 수집·신저가 판정
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/build_lows.py
+      - name: 결과 저장
+        run: |
+          git config user.name "budung-bot"
+          git config user.email "budung-bot@users.noreply.github.com"
+          git add lows.json data/raw
+          git diff --cached --quiet || git commit -m "신저가 데이터 업데이트 $(TZ=Asia/Seoul date +%F)"
+          git push
