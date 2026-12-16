@@ -98,17 +98,29 @@ function monthsBack(n) {
 }
 const keyParam = k => k.includes('%') ? k : encodeURIComponent(k);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const GAP = 220; let nextAt = 0;   // 초당 요청 제한 대응: 요청 간격 0.22초
+const throttle = async () => { const now = Date.now(); const at = Math.max(now, nextAt); nextAt = at + GAP; await sleep(at - now); };
 
 async function fetchMonth(key, lawd, ym) {
   const rows = []; let page = 1;
   while (true) {
     const url = `${API}?serviceKey=${keyParam(key)}&LAWD_CD=${lawd}&DEAL_YMD=${ym}&numOfRows=1000&pageNo=${page}`;
-    let text;
+    let x;
     for (let a = 0; ; a++) {
-      try { const r = await fetch(url); text = await r.text(); if (r.status >= 500) throw new Error('HTTP ' + r.status); break; }
-      catch (e) { if (a >= 3) throw e; await sleep(1500 * (a + 1)); }
+      try {
+        await throttle();
+        const r = await fetch(url); const text = await r.text();
+        if (r.status >= 500) throw new Error('HTTP ' + r.status);
+        x = new DOMParser().parseFromString(text, 'text/xml');
+        const reason = (x.querySelector('returnReasonCode')?.textContent || '').trim();
+        if (reason === '22') throw Object.assign(new Error('오늘 사용할 수 있는 API 호출 횟수를 다 썼습니다. 내일 다시 실행하면 이어서 받습니다.'), { fatal: true });
+        if (reason === '23') throw new Error('초당 요청 제한');
+        break;
+      } catch (e) {
+        if (e.fatal || a >= 8) throw e;
+        await sleep(1500 * (a + 1));
+      }
     }
-    const x = new DOMParser().parseFromString(text, 'text/xml');
     const code = (x.querySelector('resultCode')?.textContent || '').trim();
     const authErr = x.querySelector('returnAuthMsg')?.textContent;
     if (authErr) throw new Error(`인증키 오류: ${authErr} (${x.querySelector('returnReasonCode')?.textContent || ''})`);
@@ -246,7 +258,7 @@ async function run(full) {
         done++; $('#prog').style.width = (done / (lawds.length * months.length) * 85) + '%';
       }
     };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    await Promise.all([worker(), worker()]);
     log(`수집 완료: ${lawds.length}개 지역 × ${months.length}개월 (API 호출 ${calls}회)`);
     const byRegion = {};
     for (const l of lawds) byRegion[l] = (raw[l] || []).map(toDeal).filter(Boolean);
