@@ -9,14 +9,14 @@
 <meta property="og:description" content="서울 25개 구 + 경기 주요 지역, 직전 1년 최저가를 깬 아파트 거래를 지도에서 확인하세요.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mannic831224-cyber.github.io/kakaomap/">
-<meta property="og:image" content="https://mannic831224-cyber.github.io/kakaomap/og.png">
+<meta property="og:image" content="https://mannic831224-cyber.github.io/kakaomap/og.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquareRound@1.0/nanumsquareround.min.css" rel="stylesheet">
 <style>
 @font-face{font-family:'Cafe24Ssurround';src:url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2105_2@1.0/Cafe24Ssurround.woff') format('woff');font-display:swap}
-:root{--mint:#5EEAD4;--pink:#F472B6;--violet:#A78BFA;--line:#1F5A6B;--card:rgba(94,234,212,.08);--ink:#e6f6f3;--dim:#9fb8c4}
+:root{--mint:#5EEAD4;--pink:#60A5FA;--violet:#A78BFA;--line:#1F5A6B;--card:rgba(94,234,212,.08);--ink:#e6f6f3;--dim:#9fb8c4}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:radial-gradient(ellipse at 25% 10%,#13305a 0%,#0a1630 45%,#060b1a 100%) fixed;color:var(--ink);font:15px/1.5 'NanumSquareRound',sans-serif;min-height:100vh}
@@ -31,7 +31,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;background-im
 header{max-width:1400px;margin:0 auto;padding:18px 16px 8px;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .ttl{flex:1 1 420px}
 h1{margin:0;font-size:clamp(24px,4vw,38px);line-height:1.1;color:#fff;text-shadow:0 0 18px rgba(94,234,212,.55)}
-h1 em{font-style:normal;color:var(--pink);text-shadow:0 0 18px rgba(244,114,182,.7)}
+h1 em{font-style:normal;color:var(--pink);text-shadow:0 0 18px rgba(96,165,250,.7)}
 .sub{margin:6px 0 0;color:var(--dim);font-size:14px}
 .logo{font-family:'Cafe24Ssurround',sans-serif;font-size:17px;color:#fff;white-space:nowrap;text-shadow:0 0 10px rgba(167,139,250,.9),0 0 22px rgba(94,234,212,.4)}
 .stats{max-width:1400px;margin:0 auto;padding:6px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -84,7 +84,7 @@ select:focus,button:focus-visible{outline:2px solid var(--mint);outline-offset:1
 .list{height:min(74vh,760px);min-height:440px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
 @media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}#map{height:58vh;min-height:360px}.list{height:auto;max-height:none}}
 .it{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;cursor:pointer;text-align:left;width:100%;display:block;min-height:auto}
-.it:hover,.it.on{border-color:var(--pink);box-shadow:0 0 16px rgba(244,114,182,.35)}
+.it:hover,.it.on{border-color:var(--pink);box-shadow:0 0 16px rgba(96,165,250,.35)}
 .it .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .it .nm{font-weight:800;font-size:15.5px;color:#fff}
 .it .pc{font-family:'Cafe24Ssurround',sans-serif;color:var(--pink);font-size:17px;white-space:nowrap}
@@ -93,11 +93,11 @@ select:focus,button:focus-visible{outline:2px solid var(--mint);outline-offset:1
 .it .r3 b{color:var(--mint);font-weight:800}
 .empty{padding:24px;text-align:center;color:var(--dim);background:var(--card);border:1px dashed var(--line);border-radius:14px}
 .pin{transform:translateY(-4px);cursor:pointer;display:flex;flex-direction:column;align-items:center}
-.pin .tag{padding:3px 8px;border-radius:999px;background:rgba(6,11,26,.92);border:1px solid var(--pink);color:#fff;font:800 12px 'NanumSquareRound',sans-serif;white-space:nowrap;box-shadow:0 0 12px rgba(244,114,182,.6)}
+.pin .tag{padding:3px 8px;border-radius:999px;background:rgba(6,11,26,.92);border:1px solid var(--pink);color:#fff;font:800 12px 'NanumSquareRound',sans-serif;white-space:nowrap;box-shadow:0 0 12px rgba(96,165,250,.6)}
 .pin .tag i{font-style:normal;color:var(--pink)}
-.pin .dot{width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 10px 3px rgba(244,114,182,.7);margin-top:3px}
+.pin .dot{width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 10px 3px rgba(96,165,250,.7);margin-top:3px}
 .far .pin .tag{display:none}
-.pin.on .tag{background:var(--pink);color:#160616}.pin.on .tag i{color:#160616}
+.pin.on .tag{background:var(--pink);color:#06122a}.pin.on .tag i{color:#06122a}
 .card{position:relative;background:rgba(6,11,26,.96);border:1px solid var(--mint);border-radius:14px;padding:12px 14px;min-width:250px;max-width:300px;color:var(--ink);font:14px/1.5 'NanumSquareRound',sans-serif;box-shadow:0 0 22px rgba(94,234,212,.4);transform:translateY(-34px)}
 .card h3{margin:0 26px 2px 0;font-size:16px;color:#fff}
 .card .x{position:absolute;right:6px;top:4px;background:none;border:0;color:var(--dim);font-size:20px;min-height:auto;padding:2px 8px;cursor:pointer}
