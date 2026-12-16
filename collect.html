@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>신저가 데이터 수집기 | 부둥부둥</title>
+<link href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquareRound@1.0/nanumsquareround.min.css" rel="stylesheet">
+<style>
+:root{--mint:#5EEAD4;--pink:#F472B6;--line:#1F5A6B;--dim:#9fb8c4}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 25% 10%,#13305a,#060b1a 80%) fixed;color:#e6f6f3;font:15px/1.6 'NanumSquareRound',sans-serif;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:24px 16px 40px}
+h1{margin:0 0 4px;font-size:26px;color:#fff;text-shadow:0 0 14px rgba(94,234,212,.5)}
+p{color:var(--dim);margin:4px 0 14px}
+.card{background:rgba(94,234,212,.08);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;font-weight:800;margin:8px 0 4px}
+input{width:100%;font:inherit;font-size:16px;color:#fff;background:#0b1a33;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+button{font:inherit;font-weight:800;font-size:16px;border-radius:10px;padding:11px 18px;min-height:44px;cursor:pointer;border:1px solid var(--mint);background:rgba(94,234,212,.18);color:#fff;margin:8px 8px 0 0}
+button:disabled{opacity:.5;cursor:default}
+#state{font-weight:800;font-size:18px;color:var(--mint)}
+#state.err{color:var(--pink)}
+.bar{height:10px;border-radius:999px;background:#0b1a33;border:1px solid var(--line);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5EEAD4,#A78BFA);transition:width .3s}
+#log{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;color:var(--dim);max-height:320px;overflow:auto}
+small{color:var(--dim)}
+a{color:var(--mint)}
+</style>
+</head>
+<body>
+<main>
+  <h1>신저가 데이터 수집기</h1>
+  <p>국토부 실거래가를 이 PC에서 받아 신저가를 계산하고, 결과를 지도(<a href="./">신저가 단지 지도</a>)에 올립니다. 공공데이터포털은 해외 서버 접속을 막기 때문에 한국에 있는 이 PC의 브라우저에서 실행합니다.</p>
+
+  <div class="card" id="keys">
+    <label for="kData">공공데이터포털 인증키 (Decoding 키)</label>
+    <input id="kData" type="password" autocomplete="off" spellcheck="false">
+    <label for="kGit">GitHub 토큰 (kakaomap 저장소 Contents 쓰기 권한)</label>
+    <input id="kGit" type="password" autocomplete="off" spellcheck="false">
+    <button id="save">이 PC에 저장</button>
+    <small id="saved"></small>
+    <div><small>키는 이 PC의 이 브라우저에만 저장되며 어디에도 공개되지 않습니다.</small></div>
+  </div>
+
+  <div class="card">
+    <div id="state">대기 중</div>
+    <div class="bar"><i id="prog"></i></div>
+    <button id="run">지금 수집 실행</button>
+    <button id="full">처음부터 전체 다시 받기</button>
+    <div id="log"></div>
+  </div>
+</main>
+
+<script>
+{
+const OWNER = 'mannic831224-cyber', REPO = 'kakaomap', PATH = 'lows.json';
+const API = 'https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev';
+const REGIONS = {
+  '11110':['서울','종로구'],'11140':['서울','중구'],'11170':['서울','용산구'],'11200':['서울','성동구'],'11215':['서울','광진구'],
+  '11230':['서울','동대문구'],'11260':['서울','중랑구'],'11290':['서울','성북구'],'11305':['서울','강북구'],'11320':['서울','도봉구'],
+  '11350':['서울','노원구'],'11380':['서울','은평구'],'11410':['서울','서대문구'],'11440':['서울','마포구'],'11470':['서울','양천구'],
+  '11500':['서울','강서구'],'11530':['서울','구로구'],'11545':['서울','금천구'],'11560':['서울','영등포구'],'11590':['서울','동작구'],
+  '11620':['서울','관악구'],'11650':['서울','서초구'],'11680':['서울','강남구'],'11710':['서울','송파구'],'11740':['서울','강동구'],
+  '41135':['경기','성남시 분당구'],'41290':['경기','과천시'],'41210':['경기','광명시'],'41450':['경기','하남시'],
+  '41117':['경기','수원시 영통구'],'41465':['경기','용인시 수지구'],'41173':['경기','안양시 동안구']
+};
+const SIDO_FULL = { '서울':'서울특별시', '경기':'경기도' };
+const HISTORY_MONTHS = 37, REFRESH_MONTHS = 3, RECENT_DAYS = 30, LOOKBACK_DAYS = 365, MIN_PRIOR = 2;
+
+const $ = s => document.querySelector(s);
+const log = t => { const l = $('#log'); l.textContent += t + '\n'; l.scrollTop = l.scrollHeight; };
+const setState = (t, err) => { $('#state').textContent = t; $('#state').className = err ? 'err' : ''; document.title = t + ' | 신저가 수집기'; };
+const ls = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+$('#kData').value = ls.get('bd_dataKey'); $('#kGit').value = ls.get('bd_gitToken');
+if ($('#kData').value && $('#kGit').value) $('#saved').textContent = '저장된 키가 있습니다.';
+$('#save').addEventListener('click', () => {
+  ls.set('bd_dataKey', $('#kData').value.trim()); ls.set('bd_gitToken', $('#kGit').value.trim());
+  $('#saved').textContent = '저장했습니다.';
+});
+
+// ---------- IndexedDB cache ----------
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('budung-lows', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('raw');
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const idb = async (mode, fn) => { const db = await dbp; return new Promise((res, rej) => { const tx = db.transaction('raw', mode); const q = fn(tx.objectStore('raw')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }); };
+const cacheGet = k => idb('readonly', s => s.get(k));
+const cachePut = (k, v) => idb('readwrite', s => s.put(v, k));
+const cacheClear = () => idb('readwrite', s => s.clear());
+
+// ---------- data.go.kr ----------
+function monthsBack(n) {
+  const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1; const out = [];
+  for (let i = 0; i < n; i++) { out.push(`${y}${String(m).padStart(2, '0')}`); if (--m === 0) { y--; m = 12; } }
+  return out;
+}
+const keyParam = k => k.includes('%') ? k : encodeURIComponent(k);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function fetchMonth(key, lawd, ym) {
+  const rows = []; let page = 1;
+  while (true) {
+    const url = `${API}?serviceKey=${keyParam(key)}&LAWD_CD=${lawd}&DEAL_YMD=${ym}&numOfRows=1000&pageNo=${page}`;
+    let text;
+    for (let a = 0; ; a++) {
+      try { const r = await fetch(url); text = await r.text(); if (r.status >= 500) throw new Error('HTTP ' + r.status); break; }
+      catch (e) { if (a >= 3) throw e; await sleep(1500 * (a + 1)); }
+    }
+    const x = new DOMParser().parseFromString(text, 'text/xml');
+    const code = (x.querySelector('resultCode')?.textContent || '').trim();
+    const authErr = x.querySelector('returnAuthMsg')?.textContent;
+    if (authErr) throw new Error(`인증키 오류: ${authErr} (${x.querySelector('returnReasonCode')?.textContent || ''})`);
+    if (code && !['000', '00'].includes(code)) throw new Error(`API 오류 ${lawd} ${ym}: ${code} ${x.querySelector('resultMsg')?.textContent || ''}`);
+    const items = [...x.querySelectorAll('item')];
+    for (const it of items) {
+      const g = t => (it.querySelector(t)?.textContent || '').trim();
+      rows.push({ seq: g('aptSeq'), nm: g('aptNm'), umd: g('umdNm'), jibun: g('jibun'), ar: g('excluUseAr'), amt: g('dealAmount'),
+        y: g('dealYear'), m: g('dealMonth'), d: g('dealDay'), fl: g('floor'), by: g('buildYear'), cx: g('cdealType'), gbn: g('dealingGbn') });
+    }
+    const total = +(x.querySelector('totalCount')?.textContent || 0);
+    if (page * 1000 >= total || !items.length) return rows;
+    page++;
+  }
+}
+
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayNum = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+
+function toDeal(r) {
+  const price = parseInt(String(r.amt).replace(/,/g, ''), 10), area = parseFloat(r.ar);
+  const y = +r.y, m = +r.m, d = +r.d;
+  if (!price || !area || !y || !m || !d) return null;
+  if ((r.cx || '').toUpperCase() === 'O') return null;      // 계약 해제
+  if ((r.gbn || '').includes('직거래')) return null;          // 직거래 제외
+  const date = new Date(y, m - 1, d);
+  return { ...r, price, area, date, dn: dayNum(date) };
+}
+
+function detect(byRegion) {
+  const today = new Date(), todayN = dayNum(today), recentFrom = todayN - RECENT_DAYS;
+  const out = [];
+  for (const [lawd, deals] of Object.entries(byRegion)) {
+    const [sido, sgg] = REGIONS[lawd];
+    const groups = new Map();
+    for (const d of deals) {
+      const k = (d.seq || `${d.umd}|${d.jibun}|${d.nm}`) + '#' + Math.round(d.area);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(d);
+    }
+    for (const g of groups.values()) {
+      g.sort((a, b) => a.dn - b.dn);
+      let best = null;
+      for (const d of g) {
+        if (d.dn < recentFrom) continue;
+        const prior = g.filter(p => p.dn >= d.dn - LOOKBACK_DAYS && p.dn < d.dn);
+        if (prior.length < MIN_PRIOR) continue;
+        const low = prior.reduce((a, b) => b.price < a.price ? b : a);
+        if (d.price >= low.price) continue;
+        const peak = g.filter(p => p.dn < d.dn).reduce((a, b) => b.price > a.price ? b : a);
+        const rec = {
+          sido, sgg, lawd, name: d.nm, umd: d.umd, jibun: d.jibun,
+          addr: `${SIDO_FULL[sido]} ${sgg} ${d.umd} ${d.jibun}`.trim(),
+          area: Math.round(d.area * 100) / 100, pyeong: Math.round(d.area * 1.33 / 3.3058),
+          price: d.price, date: iso(d.date), floor: d.fl, built: d.by,
+          prevLow: low.price, prevLowDate: iso(low.date), peak: peak.price, peakDate: iso(peak.date),
+          vsLow: Math.round((d.price - low.price) / low.price * 1000) / 10,
+          vsPeak: Math.round((d.price - peak.price) / peak.price * 1000) / 10,
+          priorCount: prior.length
+        };
+        if (!best || rec.price < best.price) best = rec;
+      }
+      if (best) out.push(best);
+    }
+  }
+  return out.sort((a, b) => a.vsPeak - b.vsPeak);
+}
+
+// ---------- Kakao geocoding (좌표 미리 계산) ----------
+function loadKakao() {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?appkey=fa4e63f1a7b503a2825cb3c2513568d1&autoload=false&libraries=services';
+    s.onload = () => kakao.maps.load(res); s.onerror = rej; document.head.appendChild(s);
+  });
+}
+async function geocodeAll(lows, prevCoords) {
+  await loadKakao();
+  const gc = new kakao.maps.services.Geocoder(), pl = new kakao.maps.services.Places(), OK = kakao.maps.services.Status.OK;
+  const one = r => new Promise(res => {
+    gc.addressSearch(r.addr, (o, s) => {
+      if (s === OK && o[0]) return res([+o[0].y, +o[0].x]);
+      pl.keywordSearch(`${r.sgg} ${r.umd} ${r.name}`, (o2, s2) => res(s2 === OK && o2[0] ? [+o2[0].y, +o2[0].x] : null));
+    });
+  });
+  let n = 0;
+  for (const r of lows) {
+    const k = r.addr + '|' + r.name;
+    const ll = prevCoords[k] || await one(r);
+    if (ll) { r.lat = ll[0]; r.lng = ll[1]; }
+    if (++n % 25 === 0) log(`  위치 계산 ${n}/${lows.length}`);
+  }
+}
+
+// ---------- GitHub upload ----------
+const b64 = s => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(bin); };
+async function gh(token, method, path, body) {
+  const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`, {
+    method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    body: body ? JSON.stringify(body) : undefined, cache: 'no-store'
+  });
+  if (method === 'GET' && r.status === 404) return null;
+  if (!r.ok) throw new Error(`GitHub ${method} 실패 ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return r.json();
+}
+async function previous(token) {
+  const cur = await gh(token, 'GET', PATH);
+  if (!cur) return { sha: undefined, coords: {} };
+  let coords = {};
+  try {
+    const txt = new TextDecoder().decode(Uint8Array.from(atob(cur.content.replace(/\n/g, '')), c => c.charCodeAt(0)));
+    for (const r of JSON.parse(txt).lows || []) if (r.lat) coords[r.addr + '|' + r.name] = [r.lat, r.lng];
+  } catch (e) {}
+  return { sha: cur.sha, coords };
+}
+
+// ---------- run ----------
+let busy = false;
+async function run(full) {
+  if (busy) return; busy = true; $('#run').disabled = $('#full').disabled = true; $('#log').textContent = '';
+  const key = ls.get('bd_dataKey'), token = ls.get('bd_gitToken');
+  try {
+    if (!key || !token) throw new Error('인증키와 GitHub 토큰을 먼저 저장해 주세요.');
+    if (full) { await cacheClear(); log('캐시를 비웠습니다. 3년치를 처음부터 받습니다.'); }
+    const months = monthsBack(HISTORY_MONTHS), lawds = Object.keys(REGIONS);
+    const jobs = []; for (const l of lawds) months.forEach((ym, i) => jobs.push({ l, ym, refresh: i < REFRESH_MONTHS }));
+    const raw = {}; let done = 0, calls = 0;
+    setState('실거래 수집 중…');
+    const worker = async () => {
+      while (jobs.length) {
+        const j = jobs.shift(), ck = `${j.l}_${j.ym}`;
+        let rows = j.refresh ? null : await cacheGet(ck);
+        if (!rows) { rows = await fetchMonth(key, j.l, j.ym); calls++; await cachePut(ck, rows); }
+        (raw[j.l] ||= []).push(...rows);
+        done++; $('#prog').style.width = (done / (lawds.length * months.length) * 85) + '%';
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    log(`수집 완료: ${lawds.length}개 지역 × ${months.length}개월 (API 호출 ${calls}회)`);
+    const byRegion = {};
+    for (const l of lawds) byRegion[l] = (raw[l] || []).map(toDeal).filter(Boolean);
+    const lows = detect(byRegion);
+    log(`신저가 판정: ${lows.length}곳`);
+    setState('위치 계산 중…');
+    const prev = await previous(token);
+    await geocodeAll(lows, prev.coords);
+    $('#prog').style.width = '95%';
+    const today = new Date(), from = new Date(today); from.setDate(from.getDate() - RECENT_DAYS);
+    const meta = { generated: new Date().toISOString(), asOf: iso(today), recentFrom: iso(from),
+      rule: '최근 30일 계약 거래 중 같은 단지·같은 전용면적의 직전 1년 최저가보다 낮은 거래 (직전 1년 거래 2건 이상, 해제·직거래 제외)',
+      count: lows.length };
+    setState('지도에 올리는 중…');
+    await gh(token, 'PUT', PATH, { message: `신저가 데이터 업데이트 ${iso(today)}`, content: b64(JSON.stringify({ meta, lows })), sha: prev.sha });
+    $('#prog').style.width = '100%';
+    log('GitHub 업로드 완료. 1~2분 뒤 지도에 반영됩니다.');
+    setState(`완료 · 신저가 ${lows.length}곳 · ${iso(today)}`);
+  } catch (e) {
+    log('오류: ' + (e && e.message || e));
+    setState('오류 · ' + (e && e.message || e), true);
+  } finally { busy = false; $('#run').disabled = $('#full').disabled = false; }
+}
+$('#run').addEventListener('click', () => run(false));
+$('#full').addEventListener('click', () => run(true));
+if (location.hash === '#auto' && ls.get('bd_dataKey') && ls.get('bd_gitToken')) run(false);
+}
+</script>
+</body>
+</html>
