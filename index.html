@@ -169,6 +169,7 @@ function syncOverlays() {
 }
 
 function geo(r) {
+  if (r.lat && r.lng) return Promise.resolve([r.lat, r.lng]);
   const ck = 'geo2:' + r.addr + '|' + r.name;
   try { const c = localStorage.getItem(ck); if (c) return Promise.resolve(JSON.parse(c)); } catch (e) {}
   const save = v => { try { localStorage.setItem(ck, JSON.stringify(v)); } catch (e) {} return v; };
